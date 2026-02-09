@@ -1,21 +1,27 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import DataTable from '../components/common/DataTable';
 import StatusBadge from '../components/common/StatusBadge';
 import { useOrders } from '../hooks/useOrders';
 import { format } from 'date-fns';
-import { Eye, Clock, LayoutGrid, List, Filter, ChefHat, Bell, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Eye, Clock, LayoutGrid, List, Filter, ChefHat, Bell, ChevronLeft, ChevronRight, User } from 'lucide-react';
 import Button from '../components/common/Button';
 import OrderDetailsDrawer from '../components/features/orders/OrderDetailsDrawer';
 import KanbanBoard from '../components/features/orders/KanbanBoard';
 import Input from '../components/common/Input';
 import { useNavigate } from 'react-router-dom';
+import { useNotifications } from '../context/NotificationContext';
 
 const Orders = () => {
     const { orders, loading, updateOrderStatus, updateOrderPriority, updateOrderNotes, deleteOrder } = useOrders();
+    const { markOrdersAsRead } = useNotifications();
     const [search, setSearch] = useState('');
+
+    useEffect(() => {
+        markOrdersAsRead();
+    }, []);
     const [viewMode, setViewMode] = useState('table'); // 'table' | 'kanban'
     const [activeTab, setActiveTab] = useState('all');
-    const [selectedOrder, setSelectedOrder] = useState(null);
+    const [selectedOrderId, setSelectedOrderId] = useState(null); // Changed from selectedOrder object to ID
     const navigate = useNavigate();
 
     // Stats for "Live Feed" look
@@ -31,6 +37,9 @@ const Orders = () => {
 
         return matchesSearch && matchesTab;
     });
+
+    // Derive selected order from the live orders array
+    const selectedOrder = orders.find(o => o.id === selectedOrderId) || null;
 
     const columns = [
         { key: 'id', header: 'Order ID', render: (row) => (
@@ -58,7 +67,7 @@ const Orders = () => {
             <Button 
                 variant="secondary" 
                 size="sm"
-                onClick={() => setSelectedOrder(row)}
+                onClick={() => setSelectedOrderId(row.id)}
             >
                 <Eye className="w-4 h-4 mr-1" />
                 View
@@ -69,8 +78,9 @@ const Orders = () => {
     const tabs = [
         { id: 'all', label: 'All Orders' },
         { id: 'pending', label: 'Pending' },
-        { id: 'confirmed', label: 'Confirmed' },
-        { id: 'completed', label: 'Completed' },
+        { id: 'preparing', label: 'Preparing' },
+        { id: 'ready', label: 'Ready' },
+        { id: 'delivered', label: 'Delivered' },
         { id: 'cancelled', label: 'Cancelled' },
     ];
 
@@ -201,7 +211,7 @@ const Orders = () => {
                             className="mb-4"
                         />
                         {filteredOrders.map(order => (
-                            <div key={order.id} className="bg-dark-card border border-white/5 rounded-xl p-4 flex flex-col gap-3" onClick={() => setSelectedOrder(order)}>
+                            <div key={order.id} className="bg-dark-card border border-white/5 rounded-xl p-4 flex flex-col gap-3" onClick={() => setSelectedOrderId(order.id)}>
                                 <div className="flex justify-between items-start">
                                     <div className="flex items-center gap-3">
                                         <div className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center text-primary-400 font-bold border border-white/10">
@@ -245,13 +255,13 @@ const Orders = () => {
                 <KanbanBoard 
                     orders={filteredOrders} 
                     onStatusChange={updateOrderStatus} 
-                    onOrderClick={setSelectedOrder} 
+                    onOrderClick={(order) => setSelectedOrderId(order.id)} 
                 />
             )}
 
             <OrderDetailsDrawer 
-                isOpen={!!selectedOrder}
-                onClose={() => setSelectedOrder(null)}
+                isOpen={!!selectedOrderId}
+                onClose={() => setSelectedOrderId(null)}
                 order={selectedOrder}
                 onUpdateStatus={updateOrderStatus}
                 onDelete={deleteOrder}

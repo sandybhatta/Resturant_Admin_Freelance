@@ -2,18 +2,22 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { toast } from 'react-hot-toast';
 import useSound from 'use-sound'; // Optional, might need to install
+import { useNotifications } from '../context/NotificationContext';
+import { useAuth } from './useAuth';
 
 export const useOrders = () => {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const { orderUpdateTrigger } = useNotifications();
+  const { user } = useAuth();
   
   // Sounds
   const [playNewOrder] = useSound('/sounds/new-order.mp3', { volume: 0.5 }); // Ensure this file exists or use a purely frontend alert for now if file missing
 
-  const fetchOrders = async () => {
+  const fetchOrders = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const { data, error } = await supabase
         .from('orders')
         .select(`
@@ -39,53 +43,64 @@ export const useOrders = () => {
       setError(err.message);
       toast.error('Failed to load orders');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
+  // Listen to real-time updates directly for data consistency
   useEffect(() => {
+    if (!user) return;
+
     fetchOrders();
 
-    // Realtime subscription
-    const subscription = supabase
-      .channel('orders_channel_advanced')
+    const channel = supabase
+      .channel('admin_orders')
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'orders' },
-        (payload) => {
+        async (payload) => {
           if (payload.eventType === 'INSERT') {
-            const newOrder = payload.new;
-             toast.success(`New order received! #${newOrder.id.slice(0,6)}`, {
-                 duration: 5000,
-                 icon: '🔔'
-             });
-             // playNewOrder(); // Uncomment if sound file is added
-             fetchOrders(); 
+            // Fetch the full order with relations because the payload only has the raw row
+            const { data, error } = await supabase
+              .from('orders')
+              .select(`
+                *,
+                profiles:user_id (full_name, phone),
+                order_items (
+                  id,
+                  quantity,
+                  price, 
+                  menu_item:menu_item_id (
+                    id,
+                    name,
+                    image_url
+                  )
+                )
+              `)
+              .eq('id', payload.new.id)
+              .single();
+            
+            if (!error && data) {
+              setOrders((prev) => [data, ...prev]);
+              // NotificationContext handles the sound and global toast
+            }
           } else if (payload.eventType === 'UPDATE') {
-             setOrders((prev) => prev.map(order => order.id === payload.new.id ? { ...order, ...payload.new } : order));
+            setOrders((prev) => 
+              prev.map((order) => 
+                order.id === payload.new.id ? { ...order, ...payload.new } : order
+              )
+            );
           } else if (payload.eventType === 'DELETE') {
-             setOrders((prev) => prev.filter(order => order.id !== payload.old.id));
+            setOrders((prev) => prev.filter((order) => order.id !== payload.old.id));
           }
         }
       )
-      .subscribe((status) => {
-        if (status === 'SUBSCRIBED') {
-          console.log('✅ Realtime connection established for orders');
-          toast.success('Live updates active');
-        } else if (status === 'CHANNEL_ERROR') {
-          console.error('❌ Realtime connection error');
-          toast.error('Connection error: Live updates unavailable');
-        } else if (status === 'TIMED_OUT') {
-          console.error('❌ Realtime connection timed out');
-        } else if (status === 'CLOSED') {
-          console.log('Realtime connection closed');
-        }
-      });
+      .subscribe();
 
     return () => {
-      supabase.removeChannel(subscription);
+      supabase.removeChannel(channel);
     };
-  }, []);
+  }, [user]);
 
   const updateOrderStatus = async (orderId, status) => {
     try {

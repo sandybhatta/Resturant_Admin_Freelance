@@ -3,14 +3,14 @@ import { cn } from '../../utils/cn';
 
 const StatusBadge = ({ status }) => {
   const styles = {
-    pending: "bg-yellow-500/10 text-yellow-400 border-yellow-500/20",
-    confirmed: "bg-blue-500/10 text-blue-400 border-blue-500/20",
-    completed: "bg-green-500/10 text-green-400 border-green-500/20",
-    cancelled: "bg-red-500/10 text-red-400 border-red-500/20",
-    active: "bg-green-500/10 text-green-400 border-green-500/20",
-    inactive: "bg-gray-500/10 text-gray-400 border-gray-500/20",
-    published: "bg-primary-500/10 text-primary-400 border-primary-500/20",
-    draft: "bg-gray-500/10 text-gray-400 border-gray-500/20",
+    pending: "bg-yellow-500/10 text-yellow-500 border-yellow-500/20",
+    preparing: "bg-purple-500/10 text-purple-500 border-purple-500/20",
+    ready: "bg-green-500/10 text-green-500 border-green-500/20",
+    delivered: "bg-primary-500/10 text-primary-500 border-primary-500/20",
+    cancelled: "bg-red-500/10 text-red-500 border-red-500/20",
+    // Mappings for safety (if legacy data exists)
+    confirmed: "bg-purple-500/10 text-purple-500 border-purple-500/20", 
+    completed: "bg-primary-500/10 text-primary-500 border-primary-500/20",
   };
 
   const formattedStatus = status?.toLowerCase() || 'default';

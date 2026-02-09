@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import DataTable from '../components/common/DataTable';
 import StatusBadge from '../components/common/StatusBadge';
 import { useReservations } from '../hooks/useReservations';
@@ -6,11 +6,17 @@ import { format } from 'date-fns';
 import { Check, X, Trash2, CalendarDays, Clock, User, Mail, Phone, ChevronLeft, ChevronRight } from 'lucide-react';
 import Button from '../components/common/Button';
 import Input from '../components/common/Input';
+import { useNotifications } from '../context/NotificationContext';
 
 const Reservations = () => {
     const { reservations, loading, updateStatus, deleteReservation } = useReservations();
+    const { markReservationsAsRead } = useNotifications();
     const [search, setSearch] = useState('');
     const [activeTab, setActiveTab] = useState('all');
+
+    useEffect(() => {
+        markReservationsAsRead();
+    }, []);
 
     const filteredReservations = reservations.filter(res => {
         const matchesSearch = 
@@ -154,7 +160,7 @@ const Reservations = () => {
             </div>
 
             {/* Desktop Table View */}
-            <div className="hidden md:block">
+            <div className="hidden md:block overflow-x-auto pb-4">
                 <DataTable 
                     columns={columns}
                     data={filteredReservations}
@@ -175,66 +181,80 @@ const Reservations = () => {
                 />
 
                 {filteredReservations.map(res => (
-                    <div key={res.id} className="bg-dark-card border border-white/5 rounded-xl p-4 flex flex-col gap-4">
-                        <div className="flex justify-between items-start">
+                    <div key={res.id} className="bg-dark-card border border-white/5 rounded-xl p-4 flex flex-col gap-3 shadow-sm relative overflow-hidden">
+                        {/* Status Stripe */}
+                         <div className={`absolute left-0 top-0 bottom-0 w-1 ${
+                            res.status === 'confirmed' ? 'bg-green-500' : 
+                            res.status === 'cancelled' ? 'bg-red-500' : 'bg-yellow-500'
+                        }`} />
+
+                        <div className="flex justify-between items-start pl-3">
                             <div className="flex items-center gap-3">
-                                <div className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center text-primary-400 font-bold border border-white/10">
+                                <div className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center text-primary-400 font-bold border border-white/10 shrink-0">
                                     <User className="w-5 h-5 text-gray-400" />
                                 </div>
-                                <div>
-                                    <h4 className="font-bold text-white text-sm">{res.full_name}</h4>
+                                <div className="overflow-hidden">
+                                    <h4 className="font-bold text-white text-sm truncate">{res.full_name}</h4>
                                     <div className="flex items-center gap-2 text-xs text-gray-500">
-                                        <span className="flex items-center gap-1"><Phone className="w-3 h-3" /> {res.phone || '-'}</span>
+                                        <span className="flex items-center gap-1 truncate"><Phone className="w-3 h-3 shrink-0" /> {res.phone || '-'}</span>
                                     </div>
                                 </div>
                             </div>
-                            <StatusBadge status={res.status} />
+                            <StatusBadge status={res.status} className="shrink-0" />
                         </div>
 
-                        <div className="grid grid-cols-2 gap-3 bg-white/5 p-3 rounded-lg">
+                        <div className="grid grid-cols-2 gap-2 bg-white/5 p-3 rounded-lg ml-3">
                             <div className="flex flex-col gap-1">
                                 <span className="text-[10px] text-gray-400 uppercase tracking-wider flex items-center gap-1">
                                     <CalendarDays className="w-3 h-3" /> Date
                                 </span>
-                                <span className="text-sm font-bold text-white">{format(new Date(res.reservation_date), 'MMM d, yyyy')}</span>
+                                <span className="text-sm font-bold text-white">{format(new Date(res.reservation_date), 'MMM d')}</span>
                             </div>
                             <div className="flex flex-col gap-1 items-end">
                                 <span className="text-[10px] text-gray-400 uppercase tracking-wider flex items-center gap-1">
                                     <Clock className="w-3 h-3" /> Time
                                 </span>
-                                <span className="text-sm font-bold text-white">{res.reservation_time}</span>
-                            </div>
-                            <div className="col-span-2 pt-2 border-t border-white/5 flex justify-between items-center">
-                                <span className="text-[10px] text-gray-400 uppercase tracking-wider">Guests</span>
-                                <span className="text-sm font-bold text-white flex items-center gap-2">
-                                    <User className="w-3 h-3 text-primary-400" /> {res.guests_count} People
-                                </span>
+                                <span className="text-sm font-bold text-white">{res.reservation_time.slice(0, 5)}</span>
                             </div>
                         </div>
 
-                        <div className="flex gap-2">
+                        <div className="flex items-center justify-between text-xs text-gray-400 ml-3 pt-2 border-t border-white/5">
+                             <div className="flex items-center gap-2">
+                                <User className="w-3 h-3" /> 
+                                <span className="font-medium text-white">{res.guests_count} Guests</span>
+                             </div>
+                             {res.email && (
+                                <div className="flex items-center gap-2 truncate max-w-[150px]">
+                                    <Mail className="w-3 h-3 shrink-0" />
+                                    <span className="truncate">{res.email}</span>
+                                </div>
+                             )}
+                        </div>
+
+                        <div className="flex gap-2 mt-2 ml-3">
                             {res.status === 'pending' && (
                                 <>
                                      <Button 
-                                        className="flex-1 bg-green-500/10 text-green-400 hover:bg-green-500/20 border border-green-500/20"
+                                        className="flex-1 bg-green-600 hover:bg-green-700 text-white border-none shadow-md h-10"
                                         onClick={() => updateStatus(res.id, 'confirmed')}
                                     >
-                                        <Check className="w-4 h-4 mr-2" /> Confirm
+                                        <Check className="w-4 h-4 mr-1" /> Confirm
                                     </Button>
                                      <Button 
-                                        className="flex-1 bg-red-500/10 text-red-400 hover:bg-red-500/20 border border-red-500/20"
+                                        className="flex-1 bg-red-600 hover:bg-red-700 text-white border-none shadow-md h-10"
                                         onClick={() => updateStatus(res.id, 'cancelled')}
                                     >
-                                        <X className="w-4 h-4 mr-2" /> Cancel
+                                        <X className="w-4 h-4 mr-1" /> Reject
                                     </Button>
                                 </>
                             )}
                             <Button 
                                 variant="ghost" 
-                                className="flex-1 md:flex-none border border-white/10 hover:bg-white/5 text-gray-400"
+                                size="icon"
+                                className="w-10 h-10 border border-white/10 hover:bg-white/5 text-gray-400 shrink-0 ml-auto"
                                 onClick={() => deleteReservation(res.id)}
                             >
-                                <Trash2 className="w-4 h-4 mr-2" /> Delete
+                                <Trash2 className="w-4 h-4" />
                             </Button>
                         </div>
                     </div>

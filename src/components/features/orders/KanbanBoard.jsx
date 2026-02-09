@@ -95,10 +95,9 @@ const KanbanBoard = ({ orders, onStatusChange, onOrderClick }) => {
 
     const columns = [
         { id: 'pending', title: 'Pending', color: 'border-l-4 border-yellow-500' },
-        { id: 'confirmed', title: 'Confirmed', color: 'border-l-4 border-blue-500' },
         { id: 'preparing', title: 'Preparing', color: 'border-l-4 border-purple-500' },
         { id: 'ready', title: 'Ready', color: 'border-l-4 border-green-500' },
-        { id: 'completed', title: 'Completed', color: 'border-l-4 border-gray-500' },
+        { id: 'delivered', title: 'Delivered', color: 'border-l-4 border-primary-500' },
         // { id: 'cancelled', title: 'Cancelled', color: 'border-l-4 border-red-500' },
     ];
 

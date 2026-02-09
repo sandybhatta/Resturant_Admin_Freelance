@@ -194,9 +194,19 @@ export const useAnalytics = () => {
                         { name: 'Delivery', value: deliveryType.delivery }
                     ]
                 },
-                menu: { topItems, worstItems },
+                menu: { topItems, worstItems, allItems: Object.values(itemPerformance) },
                 customers: { 
                     topCustomers: enrichedCustomers,
+                    allCustomers: Object.values(customerStats).map(stat => {
+                        const profile = profiles?.find(p => p.id === stat.id);
+                        return {
+                            ...stat,
+                            name: profile?.full_name || 'Unknown',
+                            email: profile?.email || '-',
+                            phone: profile?.phone || '-',
+                            aov: stat.spent / stat.orders
+                        };
+                    }),
                     newCount: newCustomersCount,
                     returningCount: returningCustomersCount,
                     oneTimeCount: oneTimeCustomersCount,

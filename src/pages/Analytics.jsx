@@ -69,6 +69,68 @@ const Analytics = () => {
 
     const COLORS = ['#10B981', '#3B82F6', '#F59E0B', '#EF4444'];
 
+    // --- Export Functions ---
+    const downloadCSV = (data, filename) => {
+        const headers = Object.keys(data[0]);
+        const csvContent = [
+            headers.join(','),
+            ...data.map(row => headers.map(fieldName => {
+                const value = row[fieldName] !== undefined && row[fieldName] !== null ? row[fieldName] : '';
+                return JSON.stringify(value); // Handles commas and quotes
+            }).join(','))
+        ].join('\r\n');
+
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.setAttribute('href', url);
+        link.setAttribute('download', filename);
+        link.style.visibility = 'hidden';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    };
+
+    const handleExportCustomers = () => {
+        if (!data.customers?.allCustomers?.length) return;
+        const csvData = data.customers.allCustomers.map(c => ({
+            Name: c.name,
+            Email: c.email,
+            Phone: c.phone,
+            Orders: c.orders,
+            TotalSpent: c.spent.toFixed(2),
+            AOV: c.aov.toFixed(2),
+            LastOrder: c.lastOrder ? format(new Date(c.lastOrder), 'yyyy-MM-dd') : '-'
+        }));
+        downloadCSV(csvData, `customers_${format(new Date(), 'yyyy-MM-dd')}.csv`);
+    };
+
+    const handleExportMenu = () => {
+         if (!data.menu?.allItems?.length) return;
+         const csvData = data.menu.allItems.map(i => ({
+             ItemName: i.name,
+             Category: i.category,
+             QuantitySold: i.quantity,
+             Revenue: i.revenue.toFixed(2)
+         }));
+         downloadCSV(csvData, `menu_performance_${format(new Date(), 'yyyy-MM-dd')}.csv`);
+    };
+
+    const handleExportReport = () => {
+        // Create a summary report
+        const summary = [
+            { Metric: 'Total Revenue', Value: data.kpi.totalRevenue.toFixed(2) },
+            { Metric: 'Total Orders', Value: data.kpi.totalOrders },
+            { Metric: 'Avg Order Value', Value: data.kpi.avgOrderValue.toFixed(2) },
+            { Metric: 'Total Reservations', Value: data.kpi.totalReservations },
+            { Metric: 'Total Reviews', Value: data.kpi.totalReviews },
+            { Metric: 'Avg Rating', Value: data.kpi.avgRating.toFixed(1) },
+            { Metric: 'Date Range Start', Value: format(dateRange.startDate, 'yyyy-MM-dd') },
+            { Metric: 'Date Range End', Value: format(dateRange.endDate, 'yyyy-MM-dd') },
+        ];
+        downloadCSV(summary, `analytics_report_${format(new Date(), 'yyyy-MM-dd')}.csv`);
+    };
+
     return (
         <div className="space-y-8 pb-10">
             {/* Header & Filters */}
@@ -137,7 +199,7 @@ const Analytics = () => {
                     {/* Main Charts Row */}
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                         {/* Revenue Trend */}
-                        <div className="lg:col-span-2 bg-dark-card border border-white/5 p-6 rounded-2xl">
+                        <div className="lg:col-span-2 bg-dark-card border border-white/5 p-6 rounded-2xl min-w-0">
                             <div className="flex justify-between items-center mb-6">
                                 <h3 className="text-lg font-bold text-white">Revenue & Orders Trend</h3>
                                 <div className="flex gap-2">
@@ -145,7 +207,7 @@ const Analytics = () => {
                                      <button className="text-xs bg-white/5 hover:bg-white/10 px-2 py-1 rounded text-gray-300">Orders</button>
                                 </div>
                             </div>
-                            <div className="h-[300px] w-full">
+                            <div className="h-[300px] w-full min-w-0">
                                 <ResponsiveContainer width="100%" height="100%">
                                     <LineChart data={data.charts.revenueTrend}>
                                         <CartesianGrid strokeDasharray="3 3" stroke="#ffffff10" />
@@ -164,9 +226,9 @@ const Analytics = () => {
                         </div>
 
                         {/* Delivery Split */}
-                        <div className="bg-dark-card border border-white/5 p-6 rounded-2xl">
+                        <div className="bg-dark-card border border-white/5 p-6 rounded-2xl min-w-0">
                             <h3 className="text-lg font-bold text-white mb-6">Order Type Split</h3>
-                            <div className="h-[300px] w-full flex items-center justify-center">
+                            <div className="h-[300px] w-full flex items-center justify-center min-w-0">
                                 <ResponsiveContainer width="100%" height="100%">
                                     <PieChart>
                                         <Pie
@@ -258,9 +320,9 @@ const Analytics = () => {
 
                     {/* Export Tools */}
                     <div className="flex flex-wrap gap-4 pt-4 border-t border-white/5">
-                        <Button variant="outline" onClick={() => console.log('Export Customers')}>Export Customers CSV</Button>
-                        <Button variant="outline" onClick={() => console.log('Export Menu')}>Export Menu CSV</Button>
-                        <Button variant="outline" onClick={() => console.log('Export Analytics')}>Export Full Report</Button>
+                        <Button variant="outline" onClick={handleExportCustomers}>Export Customers CSV</Button>
+                        <Button variant="outline" onClick={handleExportMenu}>Export Menu CSV</Button>
+                        <Button variant="outline" onClick={handleExportReport}>Export Full Report</Button>
                     </div>
                 </>
             )}
